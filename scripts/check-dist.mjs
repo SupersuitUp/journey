@@ -29,6 +29,8 @@ for (const file of walk(DIST).filter((p) => p.endsWith('.js'))) {
   if (!rel.startsWith(`server${sep}`) && /server-only/.test(text)) bad.push(`dist/${rel} mentions server-only outside the server entry`)
   if (!rel.startsWith(`client${sep}`) && /from ['"]react(\/|['"])/.test(text)) bad.push(`dist/${rel} imports React outside the client entry`)
 }
+// 4. the screen imports its own stylesheet, so it must be beside it.
+try { readFileSync(join(DIST, 'client/styles.css'), 'utf8') } catch { bad.push('dist/client/styles.css is missing: the screen imports it') }
 for (const b of bad) console.error(b)
 if (bad.length) process.exit(1)
 console.log('dist: client files keep use client, the server entry is guarded, the root entry is plain')

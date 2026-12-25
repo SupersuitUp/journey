@@ -81,8 +81,18 @@ describe('JourneyHome', () => {
     expect(screen.getByRole('button', { name: 'Earlier days' })).toBeEnabled()
   })
 
-  it('draws in the colours the app set', () => {
-    render(<JourneyHome days={[WRITTEN]} next={null} />, { ink: '#010203' })
-    expect(screen.getByText('Ada and Bo planned the week.')).toHaveStyle({ color: 'rgb(1, 2, 3)' })
+  it('each day leads with its date as a heading', () => {
+    render(<JourneyHome days={[WRITTEN, BARE]} next={null} />)
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([expect.stringMatching(/^Monday, October 12/), expect.stringMatching(/^Sunday, October 11/)])
+  })
+
+  it('marks the day that is open beside the list', () => {
+    render(<JourneyHome days={[WRITTEN, BARE]} next={null} openDay="2026-10-11" />)
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('aria-current'))).toEqual([null, 'page'])
+  })
+
+  it('lays the app own colours over the library for what is inside', () => {
+    const { container } = render(<JourneyHome days={[WRITTEN]} next={null} />, { ink: '#010203' })
+    expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--foreground')).toBe('#010203')
   })
 })

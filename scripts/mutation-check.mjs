@@ -186,7 +186,7 @@ const MUTATIONS = [
   },
   {
     file: 'src/client/journey-day.tsx', tests: ['src/client/journey-day.test.tsx'], why: 'Yes, remove is disabled while its request is on the way',
-    find: '<button type="button" onClick={onRemove} disabled={busy} aria-label', replace: '<button type="button" onClick={onRemove} aria-label',
+    find: 'onClick={onRemove} disabled={busy} aria-label', replace: 'onClick={onRemove} aria-label',
   },
   {
     file: 'src/client/journey-day.tsx', tests: ['src/client/journey-day.test.tsx'], why: 'a 409 that says removed is shown as a removal that happened',
@@ -198,11 +198,11 @@ const MUTATIONS = [
   },
   {
     file: 'src/client/journey-day.tsx', tests: ['src/client/journey-day.test.tsx'], why: 'focus moves to Keep when Remove asks its question',
-    find: 'if (confirming) keepRef.current?.focus()\n    else if', replace: 'if',
+    find: "if (confirming) askRef.current?.querySelector<HTMLButtonElement>('.jr-keep')?.focus()\n    else if", replace: 'if',
   },
   {
     file: 'src/client/provider.tsx', tests: ['src/client/provider.test.tsx'], why: 'the look an app sets reaches the screens under its provider',
-    find: 'const look = JSON.stringify(themeWith(theme))', replace: 'const look = JSON.stringify(themeWith(undefined))',
+    find: '...rolesFrom(theme)', replace: '...rolesFrom(undefined)',
   },
 ]
 

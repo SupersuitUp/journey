@@ -7,7 +7,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 import { JourneyProvider } from './provider.js'
 import { JourneyHome } from './journey-home.js'
 import { JourneyDay } from './journey-day.js'
-import { DEFAULT_THEME } from './theme.js'
 import type { DayRow, DayView } from '../types.js'
 
 const CONFIG = { apiBase: '/api/journey', pageBase: '/journey' }
@@ -16,7 +15,8 @@ const VIEW: DayView = {
   day: '2026-10-12', account: null, accountPending: false, removedCount: 0,
   groups: [{ name: 'calls', items: [] }, { name: 'media', items: [] }, { name: 'texts', items: [] }, { name: 'shipped', items: [{ key: 'shipped:r1', kind: 'shipped', at: '2026-10-12T21:00:00.000Z', by: ['ada'], title: 'Released 0.1.0', summaries: [] }] }],
 }
-const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+// The value a role has where this text is drawn: the nearest one laid over the library's, else none.
+const role = (el: HTMLElement, name: string) => { for (let n: HTMLElement | null = el; n; n = n.parentElement) { const v = n.style.getPropertyValue(name); if (v) return v } return '' }
 
 describe('JourneyProvider', () => {
   it('links every day to wherever the app keeps its pages', () => {
@@ -24,20 +24,21 @@ describe('JourneyProvider', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', '/days/2026-10-12')
   })
 
-  it('hands every screen under it the look the app set, and the default for what the app left out', () => {
+  it('hands every screen under it the look the app set, and the library\'s for what the app left out', () => {
     render(<JourneyProvider config={CONFIG} theme={{ ink: '#202020' }}><JourneyHome days={[ROW]} next={null} /></JourneyProvider>)
-    expect(screen.getByText('They shipped.')).toHaveStyle({ color: rgb('#202020') })
-    expect(screen.getByText(/Monday, October 12/).parentElement).toHaveStyle({ color: rgb(DEFAULT_THEME.muted) })
+    expect(role(screen.getByText('They shipped.'), '--foreground')).toBe('#202020')
+    expect(role(screen.getByText('They shipped.'), '--muted-foreground')).toBe('')
   })
 
-  it('with no theme it draws in the default look', () => {
-    render(<JourneyProvider config={CONFIG}><JourneyHome days={[ROW]} next={null} /></JourneyProvider>)
-    expect(screen.getByText('They shipped.')).toHaveStyle({ color: rgb(DEFAULT_THEME.ink) })
-  })
-
-  it('a theme value left undefined does not erase the default', () => {
+  it('with no theme, or a value left undefined, it draws in the library\'s own', () => {
     render(<JourneyProvider config={CONFIG} theme={{ ink: undefined }}><JourneyHome days={[ROW]} next={null} /></JourneyProvider>)
-    expect(screen.getByText('They shipped.')).toHaveStyle({ color: rgb(DEFAULT_THEME.ink) })
+    expect(role(screen.getByText('They shipped.'), '--foreground')).toBe('')
+  })
+
+  it('never hands a colour down as itself, which would leave it with no value at all', () => {
+    render(<JourneyProvider config={CONFIG} theme={{ ink: 'var(--foreground)' }}><JourneyHome days={[ROW]} next={null} /></JourneyProvider>)
+    expect(role(screen.getByText('They shipped.'), '--foreground')).toBe('')
+    expect(role(screen.getByText('They shipped.'), '--primary')).toBe('var(--foreground)')
   })
 
   it('two providers on one page share nothing: each screen has its own look and its own addresses', () => {
@@ -48,9 +49,9 @@ describe('JourneyProvider', () => {
         <JourneyProvider config={{ ...CONFIG, pageBase: '/third' }} theme={{ ink: '#0a0b0c' }}><JourneyDay view={VIEW} names={{ ada: 'Ada' }} /></JourneyProvider>
       </>,
     )
-    expect(screen.getByText('First.')).toHaveStyle({ color: rgb('#010203') })
-    expect(screen.getByText('Second.')).toHaveStyle({ color: rgb(DEFAULT_THEME.ink) })
-    expect(screen.getByText('Released 0.1.0')).toHaveStyle({ color: rgb('#0a0b0c') })
+    expect(role(screen.getByText('First.'), '--foreground')).toBe('#010203')
+    expect(role(screen.getByText('Second.'), '--foreground')).toBe('')
+    expect(role(screen.getByText('Released 0.1.0'), '--foreground')).toBe('#0a0b0c')
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/first/2026-10-12', '/second/2026-10-12'])
   })
 
@@ -61,7 +62,6 @@ describe('JourneyProvider', () => {
     expect(themed).toContain('/one/2026-10-12')
     expect(plain).not.toContain('#010203')
     expect(plain).not.toContain('/one/')
-    expect(plain).toContain(DEFAULT_THEME.ink)
   })
 
   it('a screen drawn outside a provider says what is missing', () => {

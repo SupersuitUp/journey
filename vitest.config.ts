@@ -14,6 +14,8 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
     exclude: ['test/consumer/**', 'node_modules/**'],
+    // The library's parts import their own stylesheets, as an app's bundler reads them.
+    server: { deps: { inline: [/@supersuit\/components/] } },
   },
   resolve: {
     // The consumer app's own modules import the package by name; in tests that name is this source.
