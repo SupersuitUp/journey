@@ -1,21 +1,29 @@
 'use client'
 
+import '@supersuit/components/button/styles.css'
+import '@supersuit/components/empty-state/styles.css'
+import './styles.css'
 import Link from 'next/link'
 import { useState } from 'react'
+import { Button } from '@supersuit/components/button'
+import { EmptyState } from '@supersuit/components/empty-state'
 import type { DayRow, DaysPage } from '../types.js'
 import { formatDay } from '../format.js'
 import { useJourney } from './context.js'
 
 const itemsLine = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`
 
-// The list of days, newest first: the date, the first line of the day's account, how many items
-// the day holds (on every row, written up or not), and a strip of that day's media. The app hands in the first page it read on the server; earlier pages are
-// fetched here by the date cursor. Which days are new to this person is the app's to know, so it
-// arrives as `newDays`. No row prefetches its page: each is a dynamic render with signed media.
-export function JourneyHome({ days, next, newDays = [], empty = 'Nothing here yet. A day appears once something from it is contributed.' }: {
-  days: DayRow[]; next: string | null; newDays?: readonly string[]; empty?: string
+// The list of days, newest first, each one card: the date, the first line of the day's account, that day's pictures, and
+// how many items it holds (on every card, written up or not). The app hands in the first page it read on the server;
+// earlier pages are fetched here by the date cursor. Which days are new to this person is the app's to know, so it
+// arrives as `newDays`; beside an open day (a desktop's list and detail) `openDay` marks which one it is. No card
+// prefetches its page: each is a dynamic render with signed media. The screen around it gives the margins.
+export function JourneyHome({ days, next, newDays = [], openDay, empty = 'A day appears once something from it is contributed.' }: {
+  days: DayRow[]; next: string | null; newDays?: readonly string[]; openDay?: string
+  /** The line under "Nothing here yet". */
+  empty?: string
 }) {
-  const { config, theme } = useJourney()
+  const { config } = useJourney()
   const [rows, setRows] = useState(days)
   const [cursor, setCursor] = useState(next)
   const [busy, setBusy] = useState(false)
@@ -39,47 +47,33 @@ export function JourneyHome({ days, next, newDays = [], empty = 'Nothing here ye
     }
   }
 
-  if (rows.length === 0 && !cursor) {
-    return <p className="px-6 py-12 text-center text-[17px]" style={{ color: theme.muted, fontFamily: theme.serif }}>{empty}</p>
-  }
+  if (rows.length === 0 && !cursor) return <EmptyState title="Nothing here yet" line={empty} />
   return (
-    <div className="px-4">
-      <ol>
+    <div className="jr jr-home">
+      <ol className="jr-days">
         {rows.map((d) => (
-          <li key={d.day} className="border-b" style={{ borderColor: theme.hairline }}>
-            <Link href={`${config.pageBase}/${d.day}`} prefetch={false} className="block py-4">
-              <p className="flex items-center gap-2 text-xs font-medium tracking-wide uppercase" style={{ color: theme.muted }}>
+          <li key={d.day}>
+            <Link href={`${config.pageBase}/${d.day}`} prefetch={false} className="jr-day" aria-current={d.day === openDay ? 'page' : undefined}>
+              <h2 className="jr-date">
                 <span>{formatDay(d.day, now)}</span>
-                {newDays.includes(d.day) && <span aria-label="New" role="img" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: theme.accent }} />}
-              </p>
-              {d.firstLine === null ? (
-                <p className="mt-1 text-[17px] leading-snug" style={{ color: theme.ink, fontFamily: theme.serif }}>{`${itemsLine(d.count)}, not written up yet`}</p>
-              ) : (
-                <>
-                  <p className="mt-1 text-[17px] leading-snug" style={{ color: theme.ink, fontFamily: theme.serif }}>{d.firstLine}</p>
-                  <p className="mt-1 text-xs" style={{ color: theme.muted }}>{itemsLine(d.count)}</p>
-                </>
-              )}
+                {newDays.includes(d.day) && <span aria-label="New" role="img" className="jr-new" />}
+              </h2>
+              {d.firstLine !== null && <p className="jr-first">{d.firstLine}</p>}
               {d.thumbs.length > 0 && (
-                <ul className="mt-3 grid grid-cols-4 gap-1.5">
+                <ul className="jr-strip" data-count={Math.min(d.thumbs.length, 4)}>
                   {d.thumbs.map((src, i) => (
-                    <li key={i} className="aspect-square overflow-hidden rounded-xl" style={{ backgroundColor: theme.hairline }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element -- signed, expiring storage URL */}
-                      <img src={src} alt="" className="h-full w-full object-cover" />
-                    </li>
+                    // eslint-disable-next-line @next/next/no-img-element -- signed, expiring storage URL
+                    <li key={i}><img src={src} alt="" loading="lazy" decoding="async" /></li>
                   ))}
                 </ul>
               )}
+              <p className="jr-count">{d.firstLine === null ? `${itemsLine(d.count)}, not written up yet` : itemsLine(d.count)}</p>
             </Link>
           </li>
         ))}
       </ol>
-      {cursor && (
-        <button type="button" onClick={() => void more()} disabled={busy} className="mt-4 h-11 w-full rounded-xl text-base disabled:opacity-40" style={{ color: theme.ink, border: `1px solid ${theme.hairline}` }}>
-          {busy ? 'Loading' : 'Earlier days'}
-        </button>
-      )}
-      {failed && <p role="alert" className="mt-2 text-center text-sm" style={{ color: theme.danger }}>Could not load earlier days. Try again.</p>}
+      {cursor && <Button wide className="jr-earlier" busy={busy} onClick={() => void more()}>Earlier days</Button>}
+      {failed && <p role="alert" className="jr-problem">Could not load earlier days. Try again.</p>}
     </div>
   )
 }

@@ -74,13 +74,14 @@ describe('JourneyDay', () => {
 
   it('then calls, photos and video, texts and shipped work, in that order', () => {
     render(<JourneyDay view={view()} names={NAMES} />)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Calls', 'Photos and video', 'Texts', 'Shipped'])
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Calls', 'Photos and video', 'Texts', 'Shipped'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Calls 2', 'Photos and video 2', 'Texts 1', 'Shipped 1'])
     expect(within(screen.getByRole('region', { name: 'Calls' })).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it('leaves out a group with nothing in it', () => {
     render(<JourneyDay view={without('messages:t1', 0)} names={NAMES} />)
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Calls', 'Photos and video', 'Shipped'])
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Calls', 'Photos and video', 'Shipped'])
   })
 
   it('marks each item with whose machine it came from', () => {
@@ -106,7 +107,7 @@ describe('JourneyDay', () => {
   it('shows a call where others were present as its title and its one line, and says so', () => {
     render(<JourneyDay view={view()} names={NAMES} />)
     expect(screen.getByText('Walked through the install.')).toBeInTheDocument()
-    expect(screen.getByText('From Bo · Others were present')).toBeInTheDocument()
+    expect(screen.getByText('From Bo, with others present')).toBeInTheDocument()
   })
 
   it('draws a photo and plays a video', () => {
@@ -322,8 +323,8 @@ describe('JourneyDay', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Released 0.1.0' }))
     fireEvent.click(screen.getByRole('button', { name: '2 items removed' }))
     await screen.findByRole('button', { name: 'Restore Photo' })
-    const named = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== 'Close')
-    expect(named.map((b) => b.textContent)).toEqual(expect.arrayContaining(['Remove', 'Yes, remove', 'Keep', 'Restore']))
+    const named = screen.getAllByRole('button').filter((b) => b.textContent && b.hasAttribute('aria-label') && b.getAttribute('aria-label') !== 'Close')
+    expect(named.map((b) => b.textContent)).toEqual(expect.arrayContaining(['Yes, remove', 'Keep', 'Restore']))
     for (const b of named) expect(b.getAttribute('aria-label')!.startsWith(`${b.textContent} `), b.getAttribute('aria-label')!).toBe(true)
   })
 
@@ -350,8 +351,8 @@ describe('JourneyDay', () => {
     fireEvent.click(screen.getByRole('button', { name: '2 items removed' }))
     const sheet = await screen.findByRole('dialog', { name: 'Removed from this day' })
     expect(await within(sheet).findByText('Released 0.1.0')).toBeInTheDocument()
-    expect(within(sheet).getByText(/Removed by Bo/)).toBeInTheDocument()
-    expect(within(sheet).getByText(/Removed by Ada/)).toHaveTextContent(/^Photo · Removed by Ada · /)
+    expect(within(sheet).getByText(/removed by Bo/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/removed by Ada/)).toHaveTextContent(/^Photo, removed by Ada, /)
     expect(within(sheet).getByRole('button', { name: 'Restore Photo' })).toBeInTheDocument()
     expect(sheet.querySelector('img, video')).toBeNull()
   })
@@ -443,12 +444,33 @@ describe('JourneyDay', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '2 items removed' }))
     await screen.findByRole('dialog')
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('draws in the colours the app set', () => {
-    render(<JourneyDay view={view()} names={NAMES} />, { ink: '#010203' })
-    expect(screen.getByText('Weekly sync')).toHaveStyle({ color: 'rgb(1, 2, 3)' })
+  it('says the date itself, or leaves it to a header that already does', () => {
+    const { unmount } = render(<JourneyDay view={view()} names={NAMES} />)
+    expect(screen.getByRole('heading', { level: 1, name: /Monday, October 12/ })).toBeInTheDocument()
+    unmount()
+    render(<JourneyDay view={view()} names={NAMES} heading={false} />)
+    expect(screen.queryByText(/Monday, October 12/)).toBeNull()
+    expect(screen.getByText('Ada and Bo planned the week.')).toBeInTheDocument()
+  })
+
+  it('each group says how many it holds, and its name stays its name', () => {
+    render(<JourneyDay view={view()} names={NAMES} />)
+    expect(within(screen.getByRole('region', { name: 'Calls' })).getByText('2')).toBeInTheDocument()
+  })
+
+  it('Remove is a small mark, not a word repeated down the page', () => {
+    render(<JourneyDay view={view()} names={NAMES} />)
+    for (const b of screen.getAllByRole('button', { name: /^Remove / })) expect(b.textContent).toBe('')
+  })
+
+  it('takes its colours from the library, with the app own laid over them', () => {
+    const { container } = render(<JourneyDay view={view()} names={NAMES} />, { ink: '#010203', accent: 'var(--accent-ink)' })
+    const box = container.firstElementChild as HTMLElement
+    expect(box.style.getPropertyValue('--foreground')).toBe('#010203')
+    expect(box.style.getPropertyValue('--accent-ink')).toBe('')
   })
 })

@@ -1,0 +1,100 @@
+/* @supersuit/journey: the list of days, and one day.
+ *
+ * No colour is typed here: every one is a role of the component library (--foreground, --card, --primary ...), so the
+ * screens change between day and night with their app. Rows, buttons, the sheet and the empty list are the library's own
+ * parts. The screens measure the room they were given (a container query), never the window, so a day reads the same
+ * beside its list as on a page of its own, and stands in two columns only where there is room for two.
+ */
+@layer components {
+.jr { container: jr / inline-size; color: var(--foreground); font-family: var(--font-text, inherit); font-size: 16px; line-height: 1.5; }
+.jr *, .jr *::before, .jr *::after { box-sizing: border-box; }
+:where(.jr) :where(p, h1, h2, ol, ul, blockquote) { margin: 0; padding: 0; }
+:where(.jr) :where(ol, ul) { list-style: none; }
+.jr-problem { font-size: 15px; line-height: 1.4; color: var(--destructive); }
+.jr-quiet { color: var(--muted-foreground); }
+
+/* ---------- the list of days ---------- */
+.jr-days { display: grid; gap: 14px; }
+@container jr (min-width: 700px) { .jr-days { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-items: start; } }
+.jr-day {
+  display: block; padding: 18px; border-radius: 22px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent;
+  background: var(--card); background-image: var(--sheen-surface, none); box-shadow: var(--elev-1, 0 0 0 1px var(--border)); transition: box-shadow 140ms ease-out, transform 90ms ease-out;
+}
+@media (hover: hover) { .jr-day:hover { box-shadow: var(--elev-2, 0 0 0 1px var(--border)); } }
+.jr-day:active { transform: translateY(var(--press-move, 0)); }
+.jr-day:focus { outline: none; }
+.jr-day:focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: 3px; }
+.jr-day[aria-current="page"] { background: var(--secondary); background-image: none; box-shadow: inset 0 0 0 2px var(--accent-ink, var(--primary)); }
+.jr-date { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-display, inherit); font-weight: var(--display-weight, 600); font-size: 21px; line-height: 1.2; letter-spacing: var(--display-tracking, 0); }
+.jr-new { flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-ink, var(--primary)); }
+.jr-first { margin-top: 6px; }
+.jr-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+.jr-strip > li { aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: var(--muted); }
+.jr-strip[data-count="1"] { grid-template-columns: 1fr; }
+.jr-strip[data-count="1"] > li { aspect-ratio: 16 / 9; }
+.jr-strip[data-count="2"] { grid-template-columns: 1fr 1fr; }
+.jr-strip[data-count="2"] > li { aspect-ratio: 4 / 3; }
+.jr-strip[data-count="3"] { grid-template-columns: repeat(3, 1fr); }
+.jr-strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.jr-count { margin-top: 12px; font-size: 14px; line-height: 1.4; color: var(--muted-foreground); }
+.jr-earlier { margin-top: 18px; }
+.jr-home > .jr-problem { margin-top: 10px; text-align: center; }
+
+/* ---------- one day ---------- */
+.jr-title { margin-bottom: 14px; font-family: var(--font-display, inherit); font-weight: var(--display-weight, 600); font-size: 30px; line-height: 1.15; letter-spacing: var(--display-tracking, 0); text-wrap: balance; }
+.jr-columns { display: grid; gap: 30px; }
+.jr-account { min-width: 0; max-width: 64ch; }
+.jr-account > p { font-size: 18px; line-height: 1.6; white-space: pre-line; }
+.jr-account > p + p { margin-top: 14px; }
+.jr-account > .jr-quiet { font-size: 16px; }
+.jr-account > .jr-note { font-size: 15px; line-height: 1.45; color: var(--muted-foreground); }
+.jr-groups { display: grid; gap: 28px; min-width: 0; }
+@container jr (min-width: 880px) {
+  .jr-columns[data-items] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 44px; align-items: start; }
+  .jr-columns[data-items] > .jr-account { position: sticky; top: 20px; }
+}
+.jr-heading { margin-bottom: 10px; padding-left: 4px; font-family: inherit; font-size: 15px; line-height: 1.3; font-weight: 600; letter-spacing: 0; }
+.jr-heading > span { margin-left: 4px; font-weight: 500; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+
+/* An item stands in the library's list. Its words come first; where it came from is the quiet last line. */
+.ss-row.jr-item { display: block; padding: 14px 6px 14px 16px; }
+.jr-line { display: flex; align-items: flex-start; gap: 6px; }
+.jr-line[data-middle] { align-items: center; padding-right: 10px; }
+.jr-words { flex: 1 1 auto; min-width: 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.jr-words > * + * { margin-top: 6px; }
+.jr-name { font-size: 17px; line-height: 1.35; font-weight: 600; }
+.jr-by { font-weight: 600; }
+.jr-said { padding-left: 12px; font-size: 17px; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent-ink, var(--primary)) 45%, transparent); }
+.jr-scene { color: var(--muted-foreground); }
+.jr-from { font-size: 14px; line-height: 1.4; color: var(--muted-foreground); }
+.jr-transcript > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; margin: -6px 0; font-size: 15px; font-weight: 600; color: var(--muted-foreground); cursor: pointer; list-style: none; }
+.jr-transcript > summary::-webkit-details-marker { display: none; }
+.jr-transcript > summary::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.jr-transcript[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
+.jr-transcript > p { padding: 6px 0; white-space: pre-wrap; }
+.jr-remove { flex: none; width: 44px; height: 44px; margin: -10px 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: transparent; color: color-mix(in srgb, var(--muted-foreground) 78%, transparent); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.jr-remove:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) { .jr-remove:hover:not(:disabled) { color: var(--foreground); } }
+.jr :is(.jr-remove, summary):focus { outline: none; }
+.jr :is(.jr-remove, summary):focus-visible { outline: 2px solid var(--ring, currentColor); outline-offset: -4px; border-radius: 12px; }
+.jr-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-right: 10px; }
+.jr-ask > p { flex: 1 1 100%; font-weight: 600; }
+@container jr (min-width: 480px) { .jr-ask > p { flex: 1 1 auto; } }
+.jr-item > .jr-problem { margin-top: 8px; padding-right: 10px; }
+
+/* Pictures stand apart, each at its own shape, in two columns where there is room, so a tall one leaves no hole beside it. */
+.jr-pictures > li + li { margin-top: 14px; }
+@container jr (min-width: 560px) {
+  .jr-pictures:has(> li + li) { columns: 2; column-gap: 14px; }
+  .jr-pictures:has(> li + li) > li { break-inside: avoid; margin: 0 0 14px; }
+}
+.jr-pictures > .ss-row.jr-item { padding: 0 0 4px; border-radius: 18px; overflow: hidden; background: var(--card); background-image: var(--sheen-surface, none); box-shadow: var(--elev-1, 0 0 0 1px var(--border)); }
+.jr-pictures > .ss-row.jr-item::before { display: none; }
+.jr-media { display: block; width: 100%; max-height: min(70vh, 480px); object-fit: cover; background: var(--muted); }
+.jr-pictures .jr-line { padding: 12px 4px 10px 14px; }
+.jr-pictures :is(.jr-ask, .jr-item > .jr-problem) { margin: 0; padding: 0 14px 12px; }
+
+.jr-gone { margin-top: 22px; margin-left: -14px; color: var(--muted-foreground); }
+.jr-removed { display: grid; gap: 12px; padding-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .jr-day { transition: none; } .jr-day:active { transform: none; } }
+}

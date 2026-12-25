@@ -13,15 +13,11 @@ becomes for the people told, how search hears about it, and how it looks.
 ## Install
 
 ```bash
-npm install @supersuit/journey
+npm install @supersuit/journey @supersuit/components
 ```
 
-Peers: `react` and `react-dom` 19, `next` 16, and `firebase-admin` 13 for the server entry. With
-Tailwind 4, add to the stylesheet that imports Tailwind:
-
-```css
-@source "../node_modules/@supersuit/journey/dist";
-```
+Peers: `react` and `react-dom` 19, `next` 16, `@supersuit/components` 0.9, and `firebase-admin` 13 for the server entry.
+The screens are drawn with the library's parts and bring their own stylesheet, so there is nothing to add to an app's CSS.
 
 ## Three entry points
 
@@ -369,7 +365,7 @@ title or kind, who removed it and when (never its media), and a Restore control.
 ```tsx
 import { JourneyProvider, JourneyHome, JourneyDay } from '@supersuit/journey/client'
 
-<JourneyProvider config={{ apiBase: '/api/journey', pageBase: '/journey' }} theme={{ ink: '#222222' }}>
+<JourneyProvider config={{ apiBase: '/api/journey', pageBase: '/journey' }}>
   <JourneyHome days={page.days} next={page.next} newDays={newDays} />
 </JourneyProvider>
 
@@ -380,20 +376,27 @@ import { JourneyProvider, JourneyHome, JourneyDay } from '@supersuit/journey/cli
 
 - `JourneyProvider` takes `config` (`apiBase`, where the member handlers are mounted, and
   `pageBase`, where the pages live) and an optional `theme`. Both are plain values, so a server
-  component can render it. **The provider is the only way a look reaches the screens.** `theme`
-  takes any of `serif`, `bg`, `ink`, `muted`, `hairline`, `onInk`, `accent`, `danger`; whatever is
-  left out is drawn in the default. Nothing is kept outside the React tree, so two providers on
-  one page each keep their own look and addresses, and a provider never inherits from another
-  one. A screen rendered outside a provider throws, naming what is missing.
+  component can render it. The screens take their colours from the library's theme (`appTheme()`
+  in `@supersuit/components/theme`), by day and by night. An app that keeps other colours for
+  these screens alone hands them over as `theme` (any of `serif`, `bg`, `ink`, `muted`,
+  `hairline`, `onInk`, `accent`, `danger`), and they are laid over the library's for what is
+  inside that provider. Nothing is kept outside the React tree, so two providers on one page
+  each keep their own look and addresses. A screen rendered outside a provider throws, naming
+  what is missing.
 - `JourneyHome` takes the first page the app read on the server (`days` and `next` from
   `journey.listDays()`), and fetches earlier pages itself. Each row shows the date, the first
   line of the account, the item count (on every row, written up or not), and up to four
   thumbnails. Which days are new to this person is the app's to know: pass their dates as
-  `newDays`. `empty` replaces the line shown when there are no days.
+  `newDays`. `openDay` marks the day that is open beside the list. `empty` replaces the line shown
+  when there are no days.
 - `JourneyDay` takes one day as `view` (`journey.getDay(day)`) and the people's `names`, a map
-  from member key to the name to show. A member with no name is shown by key.
+  from member key to the name to show. A member with no name is shown by key. `heading={false}`
+  leaves the date to a header that already says it.
 
-**Remove asks one confirmation.** Tapping Remove replaces it with "Remove for everyone?" and two
+Both fill the room they are given and add no margins of their own. `npm run demo` draws them with
+made-up days.
+
+**Remove asks one confirmation.** Tapping Remove (a small cross beside each item) replaces it with "Remove for everyone?" and two
 buttons, "Yes, remove" and "Keep". Focus moves to Keep; choosing Keep returns it to Remove.
 Nothing is sent until "Yes, remove", and a second tap while the request is on its way sends
 nothing more. What the page then says is what happened:

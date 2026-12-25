@@ -1,15 +1,20 @@
 'use client'
 
+import '@supersuit/components/app-shell/styles.css'
+import '@supersuit/components/button/styles.css'
+import '@supersuit/components/row/styles.css'
+import './styles.css'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ShellSheet } from '@supersuit/components/app-shell'
+import { Button } from '@supersuit/components/button'
+import { RowList } from '@supersuit/components/row'
 import type { DayView, GroupName, ItemKind, ItemView, MediaView, MemberNames, RemovedRow } from '../types.js'
 import { formatDay, formatWhen, fromLine } from '../format.js'
 import { useJourney } from './context.js'
-import { Sheet } from './sheet.js'
 
 const HEADINGS: Record<GroupName, string> = { calls: 'Calls', media: 'Photos and video', texts: 'Texts', shipped: 'Shipped' }
 const KIND_LABEL: Record<ItemKind, string> = { call: 'Call', photo: 'Photo', video: 'Video', text: 'Text', shipped: 'Shipped' }
-const LABEL = 'text-xs font-medium tracking-wide uppercase'
 
 const nameOf = (names: MemberNames, m: string) => names[m] ?? m
 const itemsWord = (n: number) => (n === 1 ? 'item' : 'items')
@@ -66,70 +71,63 @@ const clip = (text: string, max = 40) => (text.length > max ? `${text.slice(0, m
 const labelOf = (item: { kind: ItemKind; title?: string; words?: string }) => item.title ?? (item.words ? clip(item.words) : KIND_LABEL[item.kind])
 
 function Media({ media, label }: { media: MediaView; label: string }) {
+  const shape = media.width && media.height ? { aspectRatio: `${media.width} / ${media.height}` } : undefined
   if (media.kind === 'video' && media.videoUrl) {
-    return <video controls preload="none" playsInline poster={media.displayUrl ?? undefined} src={media.videoUrl} aria-label={label} className="mt-2 w-full rounded-xl" />
+    return <video controls preload="none" playsInline poster={media.displayUrl ?? undefined} src={media.videoUrl} aria-label={label} className="jr-media" style={shape} />
   }
   const src = media.displayUrl ?? media.thumbUrl
   // eslint-disable-next-line @next/next/no-img-element -- signed, expiring storage URL
-  return src ? <img src={src} alt={label} className="mt-2 w-full rounded-xl" /> : null
+  return src ? <img src={src} alt={label} loading="lazy" decoding="async" className="jr-media" style={shape} /> : null
 }
 
 function ItemRow({ item, names, busy, confirming, note, onAsk, onKeep, onRemove }: {
   item: ItemView<string>; names: MemberNames; busy: boolean; confirming: boolean; note: string | null; onAsk(): void; onKeep(): void; onRemove(): void
 }) {
-  const { theme } = useJourney()
   const label = labelOf(item)
   const removeRef = useRef<HTMLButtonElement>(null)
-  const keepRef = useRef<HTMLButtonElement>(null)
+  const askRef = useRef<HTMLDivElement>(null)
   const wasConfirming = useRef(false)
   // The question takes the place of the button that asked it, so focus goes with it: to Keep,
   // the answer that changes nothing, and back to Remove when the question goes away.
   useEffect(() => {
-    if (confirming) keepRef.current?.focus()
+    if (confirming) askRef.current?.querySelector<HTMLButtonElement>('.jr-keep')?.focus()
     else if (wasConfirming.current) removeRef.current?.focus()
     wasConfirming.current = confirming
   }, [confirming])
   return (
-    <li className="border-b py-3" style={{ borderColor: theme.hairline }}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          {item.title && <p className="text-[17px] leading-snug" style={{ color: theme.ink, fontFamily: theme.serif }}>{item.title}</p>}
-          {item.line && <p className="mt-1 text-[15px] leading-snug" style={{ color: theme.ink }}>{item.line}</p>}
-          {item.words && <blockquote className="border-l-2 pl-3 text-[17px] leading-snug" style={{ color: theme.ink, borderColor: theme.hairline, fontFamily: theme.serif }}>{item.words}</blockquote>}
+    <li className="ss-row jr-item" data-picture={item.media ? '' : undefined}>
+      {item.media && <Media media={item.media} label={label} />}
+      <div className="jr-line">
+        <div className="jr-words">
+          {item.title && <p className="jr-name">{item.title}</p>}
+          {item.line && <p>{item.line}</p>}
+          {item.words && <blockquote className="jr-said">{item.words}</blockquote>}
           {item.summaries.map((s) => (
-            <p key={s.by} className="mt-1 text-[15px] leading-snug" style={{ color: theme.ink }}>
-              <span style={{ color: theme.muted }}>{nameOf(names, s.by)}: </span>{s.text}
-            </p>
+            <p key={s.by}><span className="jr-by">{nameOf(names, s.by)}: </span>{s.text}</p>
           ))}
-          {item.media && <Media media={item.media} label={label} />}
-          {item.scene && <p className="mt-1 text-[15px] leading-snug" style={{ color: theme.muted }}>{item.scene}</p>}
+          {item.scene && <p className="jr-scene">{item.scene}</p>}
           {item.transcript && item.kind === 'video' && (
-            <details className="mt-1 text-[15px] leading-snug" style={{ color: theme.ink }}>
-              <summary className="cursor-pointer" style={{ color: theme.muted }}>Transcript</summary>
-              <p className="mt-1 whitespace-pre-wrap">{item.transcript}</p>
+            <details className="jr-transcript">
+              <summary>Transcript</summary>
+              <p>{item.transcript}</p>
             </details>
           )}
-          <p className="mt-1 text-xs" style={{ color: theme.muted }}>{`${fromLine(item.from ? [item.from] : item.by, names)}${item.others ? ' · Others were present' : ''}`}</p>
+          <p className="jr-from">{`${fromLine(item.from ? [item.from] : item.by, names)}${item.others ? ', with others present' : ''}`}</p>
         </div>
-        {confirming ? (
-          <div className="flex shrink-0 flex-col items-end">
-            <p className="text-base" style={{ color: theme.ink }}>Remove for everyone?</p>
-            <div className="flex gap-1">
-              <button type="button" onClick={onRemove} disabled={busy} aria-label={`Yes, remove ${label}`} className="h-11 px-2 text-base underline disabled:opacity-40" style={{ color: theme.danger }}>
-                Yes, remove
-              </button>
-              <button ref={keepRef} type="button" onClick={onKeep} disabled={busy} aria-label={`Keep ${label}`} className="h-11 px-2 text-base underline disabled:opacity-40" style={{ color: theme.muted }}>
-                Keep
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button ref={removeRef} type="button" onClick={onAsk} disabled={busy} aria-label={`Remove ${label}`} className="h-11 shrink-0 px-2 text-base underline disabled:opacity-40" style={{ color: theme.muted }}>
-            Remove
+        {!confirming && (
+          <button ref={removeRef} type="button" onClick={onAsk} disabled={busy} aria-label={`Remove ${label}`} className="jr-remove">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         )}
       </div>
-      {note && <p role="alert" className="mt-1 text-right text-sm" style={{ color: theme.danger }}>{note}</p>}
+      {confirming && (
+        <div ref={askRef} className="jr-ask">
+          <p>Remove for everyone?</p>
+          <Button look="danger" size="small" onClick={onRemove} disabled={busy} aria-label={`Yes, remove ${label}`}>Yes, remove</Button>
+          <Button size="small" className="jr-keep" onClick={onKeep} disabled={busy} aria-label={`Keep ${label}`}>Keep</Button>
+        </div>
+      )}
+      {note && <p role="alert" className="jr-problem">{note}</p>}
     </li>
   )
 }
@@ -137,7 +135,7 @@ function ItemRow({ item, names, busy, confirming, note, onAsk, onKeep, onRemove 
 // What was removed from a day, read when the sheet opens: a title or a kind, who removed it and
 // when, and a way back. Never the item's media. A restore that fails says so on its own row.
 function RemovedList({ day, names, onRestored }: { day: string; names: MemberNames; onRestored(removedCount: number | null): void }) {
-  const { config, theme } = useJourney()
+  const { config } = useJourney()
   const [rows, setRows] = useState<RemovedRow<string>[] | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -183,41 +181,42 @@ function RemovedList({ day, names, onRestored }: { day: string; names: MemberNam
   }
 
   return (
-    <div className="pt-2">
-      {note && <p role="alert" className="py-2 text-sm" style={{ color: theme.danger }}>{note}</p>}
-      {rows && rows.length === 0 && <p className="py-6 text-center text-[17px]" style={{ color: theme.muted, fontFamily: theme.serif }}>Nothing is removed.</p>}
-      <ol>
-        {(rows ?? []).map((r) => {
-          const label = r.title ?? KIND_LABEL[r.kind]
-          return (
-            <li key={r.key} className="border-b py-3" style={{ borderColor: theme.hairline }}>
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-[17px]" style={{ color: theme.ink, fontFamily: theme.serif }}>{label}</p>
-                  <p className="text-xs" style={{ color: theme.muted }}>{`${KIND_LABEL[r.kind]} · Removed by ${nameOf(names, r.by)} · ${formatWhen(r.at, now)}`}</p>
+    <div className="jr jr-removed">
+      {note && <p role="alert" className="jr-problem">{note}</p>}
+      {rows && rows.length === 0 && <p className="jr-quiet">Nothing is removed.</p>}
+      {rows && rows.length > 0 && (
+        <RowList>
+          {rows.map((r) => {
+            const label = r.title ?? KIND_LABEL[r.kind]
+            return (
+              <li key={r.key} className="ss-row jr-item">
+                <div className="jr-line" data-middle="">
+                  <div className="jr-words">
+                    <p className="jr-name">{label}</p>
+                    <p className="jr-from">{`${KIND_LABEL[r.kind]}, removed by ${nameOf(names, r.by)}, ${formatWhen(r.at, now)}`}</p>
+                  </div>
+                  <Button size="small" onClick={() => void restore(r.key)} disabled={busyKey !== null} aria-label={`Restore ${label}`}>Restore</Button>
                 </div>
-                <button type="button" onClick={() => void restore(r.key)} disabled={busyKey !== null} aria-label={`Restore ${label}`} className="h-11 shrink-0 px-2 text-base underline disabled:opacity-40" style={{ color: theme.ink }}>
-                  Restore
-                </button>
-              </div>
-              {rowNote?.key === r.key && <p role="alert" className="mt-1 text-right text-sm" style={{ color: theme.danger }}>{rowNote.text}</p>}
-            </li>
-          )
-        })}
-      </ol>
+                {rowNote?.key === r.key && <p role="alert" className="jr-problem">{rowNote.text}</p>}
+              </li>
+            )
+          })}
+        </RowList>
+      )}
     </div>
   )
 }
 
-// One day: the account on top, then calls, photos and video, texts and shipped work, each item
+// One day: the account, then calls, photos and video, texts and shipped work (beside it where there is room), each item
 // marked with whose machine it came from. Every item has a Remove control, for either member, and
 // removing asks once first. Removing hides the item for everyone and is quiet; a line at the foot
 // says how many were removed, and opens the list where one can be put back. After a removal or a
 // restore the day is read again from the server. What the page says is what happened: a removal
 // that failed says so on its own row, in the server's words when it gave some; one that went
-// through is never called a failure, whatever happened after it.
-export function JourneyDay({ view: initial, names }: { view: DayView<string>; names: MemberNames }) {
-  const { config, theme } = useJourney()
+// through is never called a failure, whatever happened after it. `heading={false}` leaves the date to a header that
+// already says it.
+export function JourneyDay({ view: initial, names, heading = true }: { view: DayView<string>; names: MemberNames; heading?: boolean }) {
+  const { config } = useJourney()
   const router = useRouter()
   const [view, setView] = useState(initial)
   const [busyKey, setBusyKey] = useState<string | null>(null)
@@ -292,50 +291,46 @@ export function JourneyDay({ view: initial, names }: { view: DayView<string>; na
 
   const groups = view.groups.filter((g) => g.items.length > 0)
   return (
-    <div className="px-4 pb-10">
-      <p className={LABEL} style={{ color: theme.muted }}>{formatDay(view.day, now)}</p>
-      {view.account ? (
-        <div className="mt-2 space-y-3">
-          {view.account.text.split(/\n{2,}/).map((para, i) => (
-            <p key={i} className="text-[17px] leading-relaxed whitespace-pre-line" style={{ color: theme.ink, fontFamily: theme.serif }}>{para}</p>
-          ))}
+    <div className="jr jr-page">
+      {heading && <h1 className="jr-title">{formatDay(view.day, now)}</h1>}
+      <div className="jr-columns" data-items={groups.length > 0 ? '' : undefined}>
+        <div className="jr-account">
+          {view.account
+            ? view.account.text.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)
+            : <p className="jr-quiet">{view.accountPending ? 'The account of this day is being written again.' : 'This day has not been written up yet.'}</p>}
+          {note && <p role="status" className="jr-note">{note}</p>}
         </div>
-      ) : (
-        <p className="mt-2 text-[17px]" style={{ color: theme.muted, fontFamily: theme.serif }}>
-          {view.accountPending ? 'The account of this day is being written again.' : 'This day has not been written up yet.'}
-        </p>
-      )}
-      {note && <p role="status" className="mt-3 text-sm" style={{ color: theme.muted }}>{note}</p>}
-      {groups.map((g) => (
-        <section key={g.name} aria-label={HEADINGS[g.name]} className="mt-8">
-          <h2 className={LABEL} style={{ color: theme.muted }}>{HEADINGS[g.name]}</h2>
-          <ol>
-            {g.items.map((item) => (
-              <ItemRow
-                key={item.key}
-                item={item}
-                names={names}
-                busy={busyKey !== null}
-                confirming={confirmKey === item.key}
-                note={rowNote?.key === item.key ? rowNote.text : null}
-                onAsk={() => { setRowNote(null); setConfirmKey(item.key) }}
-                onKeep={() => setConfirmKey(null)}
-                onRemove={() => void remove(item.key)}
-              />
+        {groups.length > 0 && (
+          <div className="jr-groups">
+            {groups.map((g) => (
+              <section key={g.name} aria-label={HEADINGS[g.name]}>
+                <h2 className="jr-heading">{HEADINGS[g.name]} <span>{g.items.length}</span></h2>
+                <RowList look={g.name === 'media' ? 'pane' : 'card'} className={g.name === 'media' ? 'jr-pictures' : undefined}>
+                  {g.items.map((item) => (
+                    <ItemRow
+                      key={item.key}
+                      item={item}
+                      names={names}
+                      busy={busyKey !== null}
+                      confirming={confirmKey === item.key}
+                      note={rowNote?.key === item.key ? rowNote.text : null}
+                      onAsk={() => { setRowNote(null); setConfirmKey(item.key) }}
+                      onKeep={() => setConfirmKey(null)}
+                      onRemove={() => void remove(item.key)}
+                    />
+                  ))}
+                </RowList>
+              </section>
             ))}
-          </ol>
-        </section>
-      ))}
+          </div>
+        )}
+      </div>
       {view.removedCount > 0 && (
-        <button type="button" onClick={() => setSheet(true)} className="mt-8 h-11 text-base underline" style={{ color: theme.muted }}>
-          {`${view.removedCount} ${itemsWord(view.removedCount)} removed`}
-        </button>
+        <Button look="quiet" size="small" className="jr-gone" onClick={() => setSheet(true)}>{`${view.removedCount} ${itemsWord(view.removedCount)} removed`}</Button>
       )}
-      {sheet && (
-        <Sheet title="Removed from this day" onClose={() => setSheet(false)}>
-          <RemovedList day={view.day} names={names} onRestored={(count) => { restored(count).catch(() => {}) }} />
-        </Sheet>
-      )}
+      <ShellSheet open={sheet} title="Removed from this day" onClose={() => setSheet(false)}>
+        <RemovedList day={view.day} names={names} onRestored={(count) => { restored(count).catch(() => {}) }} />
+      </ShellSheet>
     </div>
   )
 }
